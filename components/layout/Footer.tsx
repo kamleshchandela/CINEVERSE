@@ -13,6 +13,7 @@ const explore = [
   { href: "/series", label: "Series" },
   { href: "/genres", label: "Genres" },
   { href: "/top-rated", label: "Top Rated" },
+  { href: "/galaxy", label: "Cinema Galaxy" },
 ];
 
 const discover = [
@@ -20,6 +21,7 @@ const discover = [
   { href: "/top-rated?type=series", label: "Top ten series" },
   { href: "/genres/Drama", label: "Drama" },
   { href: "/genres/Sci-Fi", label: "Sci-Fi" },
+  { href: "/auth/signup", label: "Join Cineverse" },
 ];
 
 const socials = [
@@ -42,9 +44,9 @@ export default function Footer() {
               CINEVERSE
             </Link>
             <p>
-              An independent journal for people who stay through the credits.
-              Curated reviews, honest rankings, and the craft behind every
-              frame.
+              An independent film and television journal powered by 500 curated
+              titles, live community reviews, rating analytics, and constellation
+              discovery.
             </p>
           </div>
 
@@ -67,12 +69,10 @@ export default function Footer() {
           </div>
 
           <div className="footer-col">
-            <h4>Contact</h4>
-            <a href="mailto:hello@cineverse.example">hello@cineverse.example</a>
-            <a href="mailto:hello@cineverse.example?subject=Suggest%20a%20title">
-              Suggest a title
-            </a>
-            <a href="mailto:press@cineverse.example">Press enquiries</a>
+            <h4>Account</h4>
+            <Link href="/auth/login">Sign In</Link>
+            <Link href="/auth/signup">Create Account</Link>
+            <Link href="/profile">Your Profile</Link>
           </div>
         </div>
 

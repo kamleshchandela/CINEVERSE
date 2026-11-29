@@ -1,9 +1,23 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Clapperboard, Film, Menu, Search, Tv, X } from "lucide-react";
+import {
+  Clapperboard,
+  Film,
+  LogIn,
+  LogOut,
+  Menu,
+  Orbit,
+  Search,
+  Tv,
+  User,
+  UserPlus,
+  X,
+} from "lucide-react";
+import { useAuth } from "@/context/AuthContext";
 import type { SearchItem } from "@/types";
 
 const links = [
@@ -11,15 +25,18 @@ const links = [
   { href: "/series", label: "Series" },
   { href: "/genres", label: "Genres" },
   { href: "/top-rated", label: "Top Rated" },
+  { href: "/galaxy", label: "Galaxy", icon: Orbit },
 ];
 
 export default function Navbar({ items }: { items: SearchItem[] }) {
   const pathname = usePathname();
   const router = useRouter();
+  const { user, logout } = useAuth();
   const inputRef = useRef<HTMLInputElement>(null);
   const [scrolled, setScrolled] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [query, setQuery] = useState("");
 
   useEffect(() => {
@@ -40,6 +57,7 @@ export default function Navbar({ items }: { items: SearchItem[] }) {
       if (event.key === "Escape") {
         setSearchOpen(false);
         setMobileOpen(false);
+        setAccountMenuOpen(false);
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -49,6 +67,7 @@ export default function Navbar({ items }: { items: SearchItem[] }) {
   const closeMenus = () => {
     setSearchOpen(false);
     setMobileOpen(false);
+    setAccountMenuOpen(false);
     setQuery("");
   };
 
@@ -60,8 +79,12 @@ export default function Navbar({ items }: { items: SearchItem[] }) {
   const trimmed = query.trim().toLowerCase();
   const results = trimmed
     ? items
-        .filter((item) => item.title.toLowerCase().includes(trimmed))
-        .slice(0, 6)
+        .filter(
+          (item) =>
+            item.title.toLowerCase().includes(trimmed) ||
+            item.genre.some((g) => g.toLowerCase().includes(trimmed))
+        )
+        .slice(0, 8)
     : [];
 
   const closeSearch = () => {
@@ -75,7 +98,9 @@ export default function Navbar({ items }: { items: SearchItem[] }) {
     if (!value) return;
     const first = results[0];
     if (first) {
-      router.push(`/${first.type === "movie" ? "movies" : "series"}/${first.id}`);
+      router.push(
+        `/${first.type === "movie" ? "movies" : "series"}/${first.id}`
+      );
     } else {
       router.push(`/movies?q=${encodeURIComponent(value)}`);
     }
@@ -96,16 +121,26 @@ export default function Navbar({ items }: { items: SearchItem[] }) {
         </Link>
 
         <nav className="nav-links" aria-label="Primary">
-          {links.map((link) => (
-            <Link
-              key={link.href}
-              href={link.href}
-              className={`nav-link ${isActive(link.href) ? "active" : ""}`}
-              onClick={closeMenus}
-            >
-              {link.label}
-            </Link>
-          ))}
+          {links.map((link) => {
+            const Icon = link.icon;
+            return (
+              <Link
+                key={link.href}
+                href={link.href}
+                className={`nav-link ${isActive(link.href) ? "active" : ""}`}
+                onClick={closeMenus}
+              >
+                {Icon ? (
+                  <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
+                    <Icon size={14} aria-hidden="true" />
+                    {link.label}
+                  </span>
+                ) : (
+                  link.label
+                )}
+              </Link>
+            );
+          })}
         </nav>
 
         <div className="nav-actions">
@@ -117,6 +152,7 @@ export default function Navbar({ items }: { items: SearchItem[] }) {
             onClick={() => {
               setSearchOpen((open) => !open);
               setMobileOpen(false);
+              setAccountMenuOpen(false);
             }}
           >
             {searchOpen ? (
@@ -126,13 +162,76 @@ export default function Navbar({ items }: { items: SearchItem[] }) {
             )}
           </button>
 
-          <button
-            type="button"
-            className="btn btn-ghost btn-sm nav-signin"
-            title="Sign in to Cineverse"
-          >
-            Sign In
-          </button>
+          {user ? (
+            <div className="nav-user-wrap">
+              <button
+                type="button"
+                className="nav-user-pill"
+                onClick={() => setAccountMenuOpen((open) => !open)}
+                aria-expanded={accountMenuOpen}
+                aria-label="Open account menu"
+              >
+                <span className="nav-user-avatar">
+                  <Image
+                    src={user.avatarUrl}
+                    alt={user.name}
+                    fill
+                    sizes="30px"
+                    style={{ objectFit: "cover" }}
+                  />
+                </span>
+                <span className="nav-user-name">{user.name}</span>
+              </button>
+
+              {accountMenuOpen && (
+                <div className="nav-user-dropdown">
+                  <div className="nav-user-dropdown-head">
+                    <strong>{user.name}</strong>
+                    <span>{user.email}</span>
+                  </div>
+                  <Link
+                    href="/profile"
+                    className="nav-user-dropdown-item"
+                    onClick={closeMenus}
+                  >
+                    <User size={15} aria-hidden="true" />
+                    <span>Profile &amp; Watchlist</span>
+                  </Link>
+                  <button
+                    type="button"
+                    className="nav-user-dropdown-item danger"
+                    onClick={async () => {
+                      await logout();
+                      closeMenus();
+                      router.refresh();
+                    }}
+                  >
+                    <LogOut size={15} aria-hidden="true" />
+                    <span>Sign Out</span>
+                  </button>
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="nav-auth-btns">
+              <Link
+                href="/auth/login"
+                className="btn btn-ghost btn-sm nav-signin"
+                onClick={closeMenus}
+              >
+                <LogIn size={14} aria-hidden="true" />
+                <span>Sign In</span>
+              </Link>
+              <Link
+                href="/auth/signup"
+                className="btn btn-gold btn-sm nav-signup"
+                onClick={closeMenus}
+              >
+                <UserPlus size={14} aria-hidden="true" />
+                <span>Join</span>
+              </Link>
+            </div>
+          )}
 
           <button
             type="button"
@@ -142,6 +241,7 @@ export default function Navbar({ items }: { items: SearchItem[] }) {
             onClick={() => {
               setMobileOpen((open) => !open);
               setSearchOpen(false);
+              setAccountMenuOpen(false);
             }}
           >
             {mobileOpen ? (
@@ -163,7 +263,7 @@ export default function Navbar({ items }: { items: SearchItem[] }) {
                 type="search"
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
-                placeholder="Search films and series"
+                placeholder="Search 500 films, series, or genres"
                 aria-label="Search films and series"
               />
               <button
@@ -201,7 +301,7 @@ export default function Navbar({ items }: { items: SearchItem[] }) {
                 </div>
               ) : (
                 <p className="search-empty">
-                  Nothing matched “{query.trim()}”. Try another title.
+                  Nothing matched &ldquo;{query.trim()}&rdquo;. Try another title.
                 </p>
               )
             ) : (
@@ -215,6 +315,9 @@ export default function Navbar({ items }: { items: SearchItem[] }) {
 
       {mobileOpen ? (
         <nav className="mobile-menu" aria-label="Mobile">
+          <Link href="/" className="mobile-link" onClick={closeMenus}>
+            Home
+          </Link>
           {links.map((link) => (
             <Link
               key={link.href}
@@ -225,9 +328,34 @@ export default function Navbar({ items }: { items: SearchItem[] }) {
               {link.label}
             </Link>
           ))}
-          <Link href="/" className="mobile-link" onClick={closeMenus}>
-            Home
-          </Link>
+          {user ? (
+            <>
+              <Link href="/profile" className="mobile-link" onClick={closeMenus}>
+                Profile ({user.name})
+              </Link>
+              <button
+                type="button"
+                className="mobile-link"
+                style={{ textAlign: "left" }}
+                onClick={async () => {
+                  await logout();
+                  closeMenus();
+                  router.refresh();
+                }}
+              >
+                Sign Out
+              </button>
+            </>
+          ) : (
+            <>
+              <Link href="/auth/login" className="mobile-link" onClick={closeMenus}>
+                Sign In
+              </Link>
+              <Link href="/auth/signup" className="mobile-link" onClick={closeMenus}>
+                Create Account
+              </Link>
+            </>
+          )}
         </nav>
       ) : null}
     </header>
