@@ -20,9 +20,12 @@ export default function HorizontalScroll({
   children,
 }: HorizontalScrollProps) {
   const viewportRef = useRef<HTMLDivElement>(null);
+  const isDown = useRef(false);
+  const isDragging = useRef(false);
   const startX = useRef(0);
-  const startScroll = useRef(0);
-  const moved = useRef(false);
+  const startY = useRef(0);
+  const startScrollLeft = useRef(0);
+  const pointerIdRef = useRef<number | null>(null);
   const [dragging, setDragging] = useState(false);
 
   const scrollBy = (direction: 1 | -1) => {
@@ -33,32 +36,80 @@ export default function HorizontalScroll({
   };
 
   const onPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
-    if (event.pointerType !== "mouse") return;
+    // Only handle mouse left-click for drag scrolling; touch is handled natively by browser
+    if (event.pointerType !== "mouse" || event.button !== 0) return;
     const viewport = viewportRef.current;
     if (!viewport) return;
-    setDragging(true);
-    moved.current = false;
-    startX.current = event.pageX;
-    startScroll.current = viewport.scrollLeft;
-    viewport.setPointerCapture(event.pointerId);
+
+    isDown.current = true;
+    isDragging.current = false;
+    startX.current = event.clientX;
+    startY.current = event.clientY;
+    startScrollLeft.current = viewport.scrollLeft;
+    pointerIdRef.current = event.pointerId;
   };
 
   const onPointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
-    if (!dragging) return;
+    if (!isDown.current) return;
     const viewport = viewportRef.current;
     if (!viewport) return;
-    const delta = event.pageX - startX.current;
-    if (Math.abs(delta) > 5) moved.current = true;
-    viewport.scrollLeft = startScroll.current - delta;
+
+    const deltaX = event.clientX - startX.current;
+    const deltaY = event.clientY - startY.current;
+
+    // Only initiate drag if horizontal movement exceeds 8px and exceeds vertical movement
+    if (!isDragging.current) {
+      if (Math.abs(deltaX) > 8 && Math.abs(deltaX) > Math.abs(deltaY)) {
+        isDragging.current = true;
+        setDragging(true);
+        try {
+          viewport.setPointerCapture(event.pointerId);
+        } catch {
+          // ignore
+        }
+      }
+    }
+
+    if (isDragging.current) {
+      viewport.scrollLeft = startScrollLeft.current - deltaX;
+    }
   };
 
-  const endDrag = () => setDragging(false);
+  const onPointerUp = () => {
+    if (!isDown.current) return;
+    isDown.current = false;
+
+    const viewport = viewportRef.current;
+    if (viewport && pointerIdRef.current !== null) {
+      try {
+        if (viewport.hasPointerCapture(pointerIdRef.current)) {
+          viewport.releasePointerCapture(pointerIdRef.current);
+        }
+      } catch {
+        // ignore
+      }
+      pointerIdRef.current = null;
+    }
+
+    if (isDragging.current) {
+      // Delay resetting isDragging slightly so that onClickCapture can cancel the click
+      setTimeout(() => {
+        isDragging.current = false;
+        setDragging(false);
+      }, 60);
+    } else {
+      setDragging(false);
+    }
+  };
+
+  const onPointerCancel = onPointerUp;
 
   const onClickCapture = (event: React.MouseEvent<HTMLDivElement>) => {
-    if (!moved.current) return;
-    event.preventDefault();
-    event.stopPropagation();
-    moved.current = false;
+    // If the user actually dragged, prevent child link navigation
+    if (isDragging.current) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
   };
 
   return (
@@ -92,8 +143,8 @@ export default function HorizontalScroll({
             className="hscroll-viewport"
             onPointerDown={onPointerDown}
             onPointerMove={onPointerMove}
-            onPointerUp={endDrag}
-            onPointerCancel={endDrag}
+            onPointerUp={onPointerUp}
+            onPointerCancel={onPointerCancel}
             onClickCapture={onClickCapture}
             onDragStart={(event) => event.preventDefault()}
           >

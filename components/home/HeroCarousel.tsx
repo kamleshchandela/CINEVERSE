@@ -5,7 +5,19 @@ import Image from "next/image";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, Play, Star } from "lucide-react";
 import GenreChip from "@/components/ui/GenreChip";
+import { useRating } from "@/context/RatingsContext";
 import type { Movie } from "@/types";
+
+function HeroRating({ movie }: { movie: Movie }) {
+  const { rating } = useRating(movie._id, movie.rating, movie.reviewCount);
+  return (
+    <span className="hero-rating">
+      <Star size={14} fill="currentColor" aria-hidden="true" />
+      <strong>{rating.toFixed(1)}</strong>
+      / 10
+    </span>
+  );
+}
 
 export default function HeroCarousel({ items }: { items: Movie[] }) {
   const [index, setIndex] = useState(0);
@@ -93,11 +105,7 @@ export default function HeroCarousel({ items }: { items: Movie[] }) {
                   <Link className="btn btn-ghost" href={`/movies/${movie._id}`}>
                     More Info
                   </Link>
-                  <span className="hero-rating">
-                    <Star size={14} fill="currentColor" aria-hidden="true" />
-                    <strong>{movie.rating.toFixed(1)}</strong>
-                    / 10
-                  </span>
+                  <HeroRating movie={movie} />
                 </div>
               </div>
             </div>
