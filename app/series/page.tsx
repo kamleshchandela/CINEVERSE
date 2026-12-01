@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 import PageHero from "@/components/layout/PageHero";
 import FilterableSeriesGrid from "@/components/series/FilterableSeriesGrid";
-import { getAllSeries } from "@/lib/data";
+import { getAllSeries } from "@/lib/catalog/data";
 
 export const metadata: Metadata = {
   title: "Series",
   description:
-    "Every series in the Cineverse collection, filterable by genre and status.",
+    "Explore 150 acclaimed series in the Cineverse collection, filterable by genre, language, and status.",
 };
 
 export default function SeriesPage() {
@@ -17,7 +17,7 @@ export default function SeriesPage() {
       <PageHero
         kicker="The small screen"
         title="Series"
-        subtitle="Long-form storytelling with the ambition of cinema. Filter by genre and status to find your next binge."
+        subtitle={`${series.length} landmark series with the ambition of cinema. Filter by genre, language, and status to find your next watch.`}
         image={series[0]?.backdropUrl}
       />
 

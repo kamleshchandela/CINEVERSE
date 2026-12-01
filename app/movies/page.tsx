@@ -2,13 +2,13 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import PageHero from "@/components/layout/PageHero";
 import FilterableGrid from "@/components/movie/FilterableGrid";
-import { getAllMovies } from "@/lib/data";
+import { getAllMovies } from "@/lib/catalog/data";
 import type { Movie } from "@/types";
 
 export const metadata: Metadata = {
   title: "Films",
   description:
-    "Every film in the Cineverse collection, filterable by genre and sortable by rating, year, or title.",
+    "Explore 350 films in the Cineverse collection, filterable by genre and language and sortable by live community rating, year, or title.",
 };
 
 type MoviesSearchParams = Promise<{ q?: string | string[] }>;
@@ -25,7 +25,7 @@ export default function MoviesPage({
       <PageHero
         kicker="The collection"
         title="Films"
-        subtitle="Ten films worth staying in for. Filter by genre, sort by what matters, and find the frame that stays with you."
+        subtitle={`${movies.length} acclaimed films across world cinema. Filter by genre or language, sort by live rating, and find the frame that stays with you.`}
         image={movies[0]?.backdropUrl}
       />
 
@@ -33,7 +33,7 @@ export default function MoviesPage({
         <Suspense
           fallback={
             <div className="empty-state">
-              <p className="empty-text">Loading the collection…</p>
+              <p className="empty-text">Loading the collection...</p>
             </div>
           }
         >
