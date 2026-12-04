@@ -1,11 +1,21 @@
+"use client";
+
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, Play } from "lucide-react";
+import { Orbit, Play } from "lucide-react";
 import GenreChip from "@/components/ui/GenreChip";
 import RatingBadge from "@/components/ui/RatingBadge";
+import WatchlistButton from "@/components/movie/WatchlistButton";
+import { useRating } from "@/context/RatingsContext";
 import type { Movie } from "@/types";
 
 export default function MovieDetailHero({ movie }: { movie: Movie }) {
+  const { rating, reviewCount } = useRating(
+    movie._id,
+    movie.rating,
+    movie.reviewCount
+  );
+
   return (
     <section className="detail-hero">
       <div className="detail-bg">
@@ -53,14 +63,14 @@ export default function MovieDetailHero({ movie }: { movie: Movie }) {
             </div>
 
             <div className="detail-score-row">
-              <RatingBadge rating={movie.rating} size="lg" />
+              <RatingBadge rating={rating} size="lg" />
               <div>
                 <div className="detail-score">
-                  {movie.rating.toFixed(1)}
+                  {rating.toFixed(1)}
                   <small> / 10</small>
                 </div>
                 <div style={{ fontSize: 12, color: "var(--text-dim)" }}>
-                  {movie.reviewCount.toLocaleString("en-US")} reader reviews
+                  {reviewCount} {reviewCount === 1 ? "community review" : "community reviews"}
                 </div>
               </div>
             </div>
@@ -73,14 +83,12 @@ export default function MovieDetailHero({ movie }: { movie: Movie }) {
                 rel="noopener noreferrer"
               >
                 <Play size={17} fill="currentColor" aria-hidden="true" />
-                Watch Trailer
+                <span>Watch Trailer</span>
               </a>
-              <Link
-                className="btn btn-ghost"
-                href={`/genres/${encodeURIComponent(movie.genre[0])}`}
-              >
-                More {movie.genre[0]}
-                <ArrowRight size={16} aria-hidden="true" />
+              <WatchlistButton contentId={movie._id} contentType="movie" />
+              <Link className="btn btn-ghost" href="#galaxy">
+                <Orbit size={16} aria-hidden="true" />
+                <span>Similar Galaxy</span>
               </Link>
             </div>
           </div>
