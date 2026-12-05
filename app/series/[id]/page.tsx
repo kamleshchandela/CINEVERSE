@@ -1,22 +1,19 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { Tv } from "lucide-react";
 import SeriesDetailHero from "@/components/series/SeriesDetailHero";
 import CastGrid from "@/components/movie/CastGrid";
-import ReviewsList from "@/components/movie/ReviewsList";
-import {
-  getAllSeries,
-  getReviewsForContent,
-  getSeriesById,
-} from "@/lib/data";
+import DetailSidebar from "@/components/movie/DetailSidebar";
+import SimilarityGalaxy from "@/components/movie/SimilarityGalaxy";
+import ReviewsSection from "@/components/movie/ReviewsSection";
+import { getSeriesById } from "@/lib/catalog/data";
+import { getSimilarTitles } from "@/lib/catalog/similarity";
+import { fetchReviewsFromDb } from "@/lib/db/reviews";
+
+export const dynamic = "force-dynamic";
 
 type SeriesPageProps = {
   params: Promise<{ id: string }>;
 };
-
-export function generateStaticParams() {
-  return getAllSeries().map((series) => ({ id: series._id }));
-}
 
 export async function generateMetadata({
   params,
@@ -28,18 +25,23 @@ export async function generateMetadata({
     return { title: "Series not found" };
   }
 
+  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+
   return {
-    title: series.title,
+    title: `${series.title} (${series.year})`,
     description: series.description,
+    keywords: [series.title, series.creator, ...series.genre, "tv series", "cineverse"],
+    alternates: {
+      canonical: `${siteUrl}/series/${series._id}`,
+    },
     openGraph: {
-      title: series.title,
+      title: `${series.title} (${series.year}) — Cineverse`,
       description: series.description,
+      type: "video.tv_show",
       images: [
         {
-          url: new URL(
-            series.backdropUrl,
-            process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000",
-          ).toString(),
+          url: new URL(series.backdropUrl, siteUrl).toString(),
+          alt: `${series.title} backdrop`,
         },
       ],
     },
@@ -54,10 +56,36 @@ export default async function SeriesDetailPage({ params }: SeriesPageProps) {
     notFound();
   }
 
-  const reviews = getReviewsForContent(series._id);
+  const [reviews, similar] = await Promise.all([
+    fetchReviewsFromDb(series._id, "series"),
+    Promise.resolve(getSimilarTitles(series._id, 10)),
+  ]);
+
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@type": "TVSeries",
+    name: series.title,
+    startDate: String(series.year),
+    numberOfSeasons: series.seasons,
+    numberOfEpisodes: series.episodes,
+    genre: series.genre,
+    description: series.description,
+    aggregateRating: {
+      "@type": "AggregateRating",
+      ratingValue: series.rating,
+      bestRating: 10,
+      worstRating: 1,
+      ratingCount: Math.max(1, reviews.length),
+    },
+  };
 
   return (
     <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+      />
+
       <SeriesDetailHero series={series} />
 
       <div className="container detail-body">
@@ -73,94 +101,26 @@ export default async function SeriesDetailPage({ params }: SeriesPageProps) {
               <CastGrid cast={series.cast} />
             </section>
 
-            <section className="detail-section" id="reviews">
-              <div className="section-head">
-                <div>
-                  <h2 className="detail-heading" style={{ marginBottom: 0 }}>
-                    Reviews
-                  </h2>
-                  <p className="section-sub">
-                    {reviews.length} {reviews.length === 1 ? "review" : "reviews"}{" "}
-                    · average {series.rating.toFixed(1)} / 10
-                  </p>
-                </div>
-              </div>
+            <SimilarityGalaxy
+              centerTitle={series.title}
+              centerId={series._id}
+              centerType="series"
+              centerPoster={series.posterUrl}
+              centerRating={series.rating}
+              matches={similar}
+            />
 
-              <div className="write-review" style={{ marginBottom: 18 }}>
-                <span>Have a take on {series.title}?</span>
-                <button type="button" className="btn btn-ghost btn-sm">
-                  Write a review
-                </button>
-              </div>
-
-              <ReviewsList reviews={reviews} />
-            </section>
+            <ReviewsSection
+              contentId={series._id}
+              contentTitle={series.title}
+              contentType="series"
+              initialReviews={reviews}
+              initialRating={series.rating}
+              initialReviewCount={reviews.length}
+            />
           </div>
 
-          <aside>
-            <div className="info-panel">
-              <div className="info-row">
-                <span className="info-label">Creator</span>
-                <span className="info-value">{series.creator}</span>
-              </div>
-              <div className="info-row">
-                <span className="info-label">Premiered</span>
-                <span className="info-value">{series.year}</span>
-              </div>
-              <div className="info-row">
-                <span className="info-label">Seasons</span>
-                <span className="info-value">{series.seasons}</span>
-              </div>
-              <div className="info-row">
-                <span className="info-label">Episodes</span>
-                <span className="info-value">{series.episodes}</span>
-              </div>
-              <div className="info-row">
-                <span className="info-label">Language</span>
-                <span className="info-value">{series.language}</span>
-              </div>
-              <div className="info-row">
-                <span className="info-label">Status</span>
-                <span
-                  className={`status-badge ${
-                    series.status === "Ongoing" ? "status-ongoing" : "status-ended"
-                  }`}
-                >
-                  {series.status}
-                </span>
-              </div>
-              <div className="info-row">
-                <span className="info-label">Genres</span>
-                <span className="info-value">{series.genre.join(", ")}</span>
-              </div>
-              <div className="info-row">
-                <span className="info-label">Rating</span>
-                <span className="info-value">{series.rating.toFixed(1)} / 10</span>
-              </div>
-              <div className="info-row">
-                <span className="info-label">Reviews</span>
-                <span className="info-value">
-                  {series.reviewCount.toLocaleString("en-US")}
-                </span>
-              </div>
-              <div className="info-row">
-                <span className="info-label">Top ten</span>
-                <span className="info-value">#{series.topTenRank}</span>
-              </div>
-
-              <div style={{ marginTop: 18 }}>
-                <span className="info-label">Where to watch</span>
-                <div className="stream-list">
-                  {series.streamingOn.map((service) => (
-                    <span key={service} className="stream-pill">
-                      <Tv size={13} aria-hidden="true" />
-                      {service}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </aside>
+          <DetailSidebar item={series} type="series" />
         </div>
       </div>
     </>

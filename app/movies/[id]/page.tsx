@@ -1,22 +1,19 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { Tv } from "lucide-react";
 import MovieDetailHero from "@/components/movie/MovieDetailHero";
 import CastGrid from "@/components/movie/CastGrid";
-import ReviewsList from "@/components/movie/ReviewsList";
-import {
-  getAllMovies,
-  getMovieById,
-  getReviewsForContent,
-} from "@/lib/data";
+import DetailSidebar from "@/components/movie/DetailSidebar";
+import SimilarityGalaxy from "@/components/movie/SimilarityGalaxy";
+import ReviewsSection from "@/components/movie/ReviewsSection";
+import { getMovieById } from "@/lib/catalog/data";
+import { getSimilarTitles } from "@/lib/catalog/similarity";
+import { fetchReviewsFromDb } from "@/lib/db/reviews";
+
+export const dynamic = "force-dynamic";
 
 type MoviePageProps = {
   params: Promise<{ id: string }>;
 };
-
-export function generateStaticParams() {
-  return getAllMovies().map((movie) => ({ id: movie._id }));
-}
 
 export async function generateMetadata({
   params,
@@ -28,18 +25,23 @@ export async function generateMetadata({
     return { title: "Film not found" };
   }
 
+  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+
   return {
-    title: movie.title,
+    title: `${movie.title} (${movie.year})`,
     description: movie.description,
+    keywords: [movie.title, movie.director, ...movie.genre, "movie review", "cineverse"],
+    alternates: {
+      canonical: `${siteUrl}/movies/${movie._id}`,
+    },
     openGraph: {
-      title: movie.title,
+      title: `${movie.title} (${movie.year}) — Cineverse`,
       description: movie.description,
+      type: "video.movie",
       images: [
         {
-          url: new URL(
-            movie.backdropUrl,
-            process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000",
-          ).toString(),
+          url: new URL(movie.backdropUrl, siteUrl).toString(),
+          alt: `${movie.title} backdrop`,
         },
       ],
     },
@@ -54,10 +56,38 @@ export default async function MovieDetailPage({ params }: MoviePageProps) {
     notFound();
   }
 
-  const reviews = getReviewsForContent(movie._id);
+  const [reviews, similar] = await Promise.all([
+    fetchReviewsFromDb(movie._id, "movie"),
+    Promise.resolve(getSimilarTitles(movie._id, 10)),
+  ]);
+
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@type": "Movie",
+    name: movie.title,
+    datePublished: String(movie.year),
+    director: {
+      "@type": "Person",
+      name: movie.director,
+    },
+    genre: movie.genre,
+    description: movie.description,
+    aggregateRating: {
+      "@type": "AggregateRating",
+      ratingValue: movie.rating,
+      bestRating: 10,
+      worstRating: 1,
+      ratingCount: Math.max(1, reviews.length),
+    },
+  };
 
   return (
     <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+      />
+
       <MovieDetailHero movie={movie} />
 
       <div className="container detail-body">
@@ -73,80 +103,26 @@ export default async function MovieDetailPage({ params }: MoviePageProps) {
               <CastGrid cast={movie.cast} />
             </section>
 
-            <section className="detail-section" id="reviews">
-              <div className="section-head">
-                <div>
-                  <h2 className="detail-heading" style={{ marginBottom: 0 }}>
-                    Reviews
-                  </h2>
-                  <p className="section-sub">
-                    {reviews.length} {reviews.length === 1 ? "review" : "reviews"}{" "}
-                    · average {movie.rating.toFixed(1)} / 10
-                  </p>
-                </div>
-              </div>
+            <SimilarityGalaxy
+              centerTitle={movie.title}
+              centerId={movie._id}
+              centerType="movie"
+              centerPoster={movie.posterUrl}
+              centerRating={movie.rating}
+              matches={similar}
+            />
 
-              <div className="write-review" style={{ marginBottom: 18 }}>
-                <span>Have a take on {movie.title}?</span>
-                <button type="button" className="btn btn-ghost btn-sm">
-                  Write a review
-                </button>
-              </div>
-
-              <ReviewsList reviews={reviews} />
-            </section>
+            <ReviewsSection
+              contentId={movie._id}
+              contentTitle={movie.title}
+              contentType="movie"
+              initialReviews={reviews}
+              initialRating={movie.rating}
+              initialReviewCount={reviews.length}
+            />
           </div>
 
-          <aside>
-            <div className="info-panel">
-              <div className="info-row">
-                <span className="info-label">Director</span>
-                <span className="info-value">{movie.director}</span>
-              </div>
-              <div className="info-row">
-                <span className="info-label">Released</span>
-                <span className="info-value">{movie.year}</span>
-              </div>
-              <div className="info-row">
-                <span className="info-label">Runtime</span>
-                <span className="info-value">{movie.runtime} min</span>
-              </div>
-              <div className="info-row">
-                <span className="info-label">Language</span>
-                <span className="info-value">{movie.language}</span>
-              </div>
-              <div className="info-row">
-                <span className="info-label">Genres</span>
-                <span className="info-value">{movie.genre.join(", ")}</span>
-              </div>
-              <div className="info-row">
-                <span className="info-label">Rating</span>
-                <span className="info-value">{movie.rating.toFixed(1)} / 10</span>
-              </div>
-              <div className="info-row">
-                <span className="info-label">Reviews</span>
-                <span className="info-value">
-                  {movie.reviewCount.toLocaleString("en-US")}
-                </span>
-              </div>
-              <div className="info-row">
-                <span className="info-label">Top ten</span>
-                <span className="info-value">#{movie.topTenRank}</span>
-              </div>
-
-              <div style={{ marginTop: 18 }}>
-                <span className="info-label">Where to watch</span>
-                <div className="stream-list">
-                  {movie.streamingOn.map((service) => (
-                    <span key={service} className="stream-pill">
-                      <Tv size={13} aria-hidden="true" />
-                      {service}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </aside>
+          <DetailSidebar item={movie} type="movie" />
         </div>
       </div>
     </>
