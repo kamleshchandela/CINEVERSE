@@ -20,8 +20,6 @@ export interface Movie {
   backdropUrl: string;
   trailerUrl: string;
   cast: CastMember[];
-  +
-  
   streamingOn: string[];
   isTopTen: boolean;
   topTenRank: number;
